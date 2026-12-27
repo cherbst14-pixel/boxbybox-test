@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
+<title>Box by Box</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Box by Box test">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f6dfb8">
+<link rel="manifest" href="index.manifest.json">
+<link rel="icon" href="index.icon.png">
+<link rel="apple-touch-icon" href="index.apple-touch-icon.png">
+<style>
+html, body, #canvas { margin: 0; padding: 0; border: 0; }
+html, body {
+	height: 100%;
+	background: #f6dfb8;
+	overflow: hidden;
+	overscroll-behavior: none;
+	touch-action: none;
+	-webkit-user-select: none;
+	user-select: none;
+	-webkit-touch-callout: none;
+	-webkit-tap-highlight-color: transparent;
+}
+#canvas { display: block; outline: none; }
+#loading, #turn {
+	position: fixed;
+	inset: 0;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 18px;
+	background: linear-gradient(#ffeec8, #fbcd9a);
+	color: #4a2f22;
+	font-family: "Arial Rounded MT Bold", "Trebuchet MS", system-ui, sans-serif;
+	text-align: center;
+	z-index: 2;
+}
+#loading img { width: min(34vh, 40vw); height: auto; border-radius: 22%; box-shadow: 0 10px 0 rgba(74, 47, 34, 0.16); }
+#loading h1 { margin: 0; font-size: min(7vh, 8vw); letter-spacing: 0.02em; }
+#bar { width: min(60vw, 520px); height: 22px; border-radius: 14px; border: 4px solid #4a2f22; background: #fff6e4; overflow: hidden; }
+#fill { width: 0%; height: 100%; background: #f08a4b; transition: width 0.2s linear; }
+#note { font-size: min(3vh, 4vw); min-height: 1.3em; padding: 0 24px; }
+#note.bad { color: #a3261b; white-space: pre-line; }
+#turn { display: none; z-index: 3; font-size: 6vw; padding: 0 10vw; }
+#turn .sub { font-size: 3.4vw; opacity: 0.8; }
+#ask {
+	position: fixed;
+	inset: 0;
+	display: none;
+	align-items: flex-start;
+	justify-content: center;
+	padding-top: 5vh;
+	background: rgba(51, 36, 31, 0.6);
+	z-index: 4;
+	touch-action: auto;
+}
+#ask form {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px;
+	box-sizing: border-box;
+	max-width: min(92vw, 400px);
+	padding: 12px 16px;
+	border-radius: 20px;
+	border: 3px solid #e8cfae;
+	background: #fffaf0;
+	color: #4a332a;
+	font-family: "Arial Rounded MT Bold", "Trebuchet MS", system-ui, sans-serif;
+	font-size: 18px;
+}
+#ask label { width: 100%; }
+#ask input {
+	-webkit-user-select: text;
+	user-select: text;
+	-webkit-appearance: none;
+	appearance: none;
+	box-sizing: border-box;
+	width: 230px;
+	height: 48px;
+	padding: 0 14px;
+	border-radius: 14px;
+	border: 3px solid #f28b66;
+	background: #fff;
+	color: #4a332a;
+	font: inherit;
+	font-size: 20px;
+	outline: none;
+}
+#ask button {
+	height: 48px;
+	padding: 0 22px;
+	border: 0;
+	border-bottom: 5px solid #47855f;
+	border-radius: 16px;
+	background: #62b985;
+	color: #fff;
+	font: inherit;
+}
+@media (orientation: portrait) and (max-aspect-ratio: 9/10) { #turn { display: flex; } }
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="0">This browser cannot show the game.</canvas>
+<div id="loading">
+	<img src="index.icon.png" alt="">
+	<h1>Box by Box</h1>
+	<div id="bar"><div id="fill"></div></div>
+	<div id="note">Getting the boxes ready...</div>
+</div>
+<div id="ask"><form autocomplete="off">
+	<label for="askname"></label>
+	<input id="askname" type="text" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" enterkeyhint="done">
+	<button type="submit">Done</button>
+</form></div>
+<div id="turn"><div>Turn the screen sideways to play</div><div class="sub">Box by Box plays in landscape.</div></div>
+<noscript>Box by Box needs JavaScript.</noscript>
+<script src="index.js"></script>
+<script>
+const GODOT_CONFIG = {"args": ["--save=test_copy"], "canvasResizePolicy": 2, "ensureCrossOriginIsolationHeaders": false, "executable": "index", "experimentalVK": false, "fileSizes": {"index.pck": 6231516, "index.wasm": 32012415, "models_1.pck": 20830728, "models_2.pck": 20435580, "models_3.pck": 20640724, "models_4.pck": 7968624}, "focusCanvas": true, "gdextensionLibs": [], "serviceWorker": "index.service.worker.js", "totalBytes": 108119587};
+const MODEL_PACKS = ["models_1.pck", "models_2.pck", "models_3.pck", "models_4.pck"];
+
+(function () {
+	const loading = document.getElementById('loading');
+	const fill = document.getElementById('fill');
+	const note = document.getElementById('note');
+	let failed = false;
+
+	function fail(err) {
+		failed = true;
+		console.error(err);
+		note.className = 'bad';
+		note.textContent = (err && err.message) ? err.message : String(err || 'Something went wrong while loading.');
+	}
+
+	// Safari: stop pinch zoom, double tap zoom and the long press menu from fighting the game.
+	['gesturestart', 'gesturechange', 'gestureend', 'contextmenu'].forEach(function (n) {
+		document.addEventListener(n, function (e) { e.preventDefault(); }, { passive: false });
+	});
+	let lastTouch = 0;
+	document.addEventListener('touchend', function (e) {
+		if (e.target.closest && e.target.closest('#ask')) { return; }
+		const now = Date.now();
+		if (now - lastTouch < 350) { e.preventDefault(); }
+		lastTouch = now;
+	}, { passive: false });
+
+	// Typing a name on a phone or tablet. A phone only opens its keyboard for a real text field
+	// that was tapped, so the game (scripts/ui.gd, _name_row) puts this one over itself.
+	const ask = document.getElementById('ask');
+	const field = document.getElementById('askname');
+	const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+	let answer = null;
+	let opened = 0;     // a tap is followed by a second, made-up one: that must not close the field
+	field.addEventListener('focus', function () { setTimeout(function () { field.select(); }, 0); });
+	function finish(value) {
+		if (!answer) { return; }
+		const tell = answer;
+		answer = null;
+		field.blur();
+		ask.style.display = 'none';
+		window.scrollTo(0, 0);
+		document.getElementById('canvas').focus();
+		tell(value);
+	}
+	window.boxNames = {
+		open: function (text, now, longest, tell) {
+			answer = tell;
+			ask.querySelector('label').textContent = text;
+			field.maxLength = longest;
+			field.value = now;
+			ask.style.display = 'flex';
+			// An iPhone or iPad opens its keyboard only when the field itself is tapped, and not
+			// for a field that already has the focus. So there it waits for the tap.
+			if (!apple) { setTimeout(function () { if (answer) { field.focus(); } }, 300); }
+			opened = Date.now();
+		},
+	};
+	ask.querySelector('form').addEventListener('submit', function (e) { e.preventDefault(); finish(field.value); });
+	ask.addEventListener('click', function (e) { if (e.target === ask && Date.now() - opened > 500) { finish(field.value); } });
+
+	// For the automated checks only: index.html?args=--test,--moves=2 passes those to the game.
+	const extra = new URLSearchParams(location.search).get('args');
+	// A test copy at its own address keeps its own saved game (tools/build_web.py --test-copy).
+	const own = GODOT_CONFIG.args.concat(extra ? extra.split(',') : []);
+	const args = own.length ? ['--'].concat(own) : [];
+
+	const config = Object.assign({}, GODOT_CONFIG, {
+		args: ['--main-pack', 'index.pck'].concat(args),
+		onProgress: function (current, total) {
+			if (failed) { return; }
+			const all = total > 0 ? total : GODOT_CONFIG.totalBytes;
+			const part = Math.max(0, Math.min(1, current / all));
+			fill.style.width = (part * 100).toFixed(1) + '%';
+			note.textContent = part < 1 ? 'Loading... ' + Math.round(part * 100) + '%' : 'Unpacking...';
+		},
+	});
+	const missing = Engine.getMissingFeatures({ threads: false });
+	if (missing.length !== 0) {
+		fail(new Error('This browser is missing something the game needs:\n' + missing.join('\n')));
+		return;
+	}
+	// Ask the browser to keep the saved game instead of clearing it when space runs low.
+	// Safari says yes for a game opened from the Home Screen. Firefox would show a question, so it is left out.
+	if (navigator.storage && navigator.storage.persist && !/Firefox/.test(navigator.userAgent)) {
+		navigator.storage.persist().catch(function () {});
+	}
+	const engine = new Engine(config);
+	window.boxByBox = engine;
+	const jobs = [engine.init('index'), engine.preloadFile('index.pck', 'index.pck')];
+	MODEL_PACKS.forEach(function (name) { jobs.push(engine.preloadFile(name, name)); });
+	Promise.all(jobs).then(function () {
+		fill.style.width = '100%';
+		note.textContent = 'Unpacking...';
+		return engine.start();
+	}).then(function () {
+		loading.remove();
+	}).catch(fail);
+}());
+</script>
+</body>
+</html>
