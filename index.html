@@ -122,7 +122,7 @@ html, body {
 <noscript>Box by Box needs JavaScript.</noscript>
 <script src="index.js"></script>
 <script>
-const GODOT_CONFIG = {"args": ["--save=test_copy"], "canvasResizePolicy": 2, "ensureCrossOriginIsolationHeaders": false, "executable": "index", "experimentalVK": false, "fileSizes": {"index.pck": 6231516, "index.wasm": 32012415, "models_1.pck": 20830728, "models_2.pck": 20435580, "models_3.pck": 20640724, "models_4.pck": 7968624}, "focusCanvas": true, "gdextensionLibs": [], "serviceWorker": "index.service.worker.js", "totalBytes": 108119587};
+const GODOT_CONFIG = {"args": ["--save=test_copy"], "canvasResizePolicy": 2, "ensureCrossOriginIsolationHeaders": false, "executable": "index", "experimentalVK": false, "fileSizes": {"index.pck": 6425764, "index.wasm": 32012415, "models_1.pck": 20830728, "models_2.pck": 20435580, "models_3.pck": 20640724, "models_4.pck": 7968624}, "focusCanvas": true, "gdextensionLibs": [], "serviceWorker": "index.service.worker.js", "totalBytes": 108313835};
 const MODEL_PACKS = ["models_1.pck", "models_2.pck", "models_3.pck", "models_4.pck"];
 
 (function () {
@@ -220,6 +220,10 @@ const MODEL_PACKS = ["models_1.pck", "models_2.pck", "models_3.pck", "models_4.p
 		return engine.start();
 	}).then(function () {
 		loading.remove();
+		// look for a newer version now, or the browser takes its time
+		if (navigator.serviceWorker) {
+			navigator.serviceWorker.getRegistration().then(function (r) { if (r) { return r.update(); } }).catch(function () {});
+		}
 	}).catch(fail);
 }());
 </script>
