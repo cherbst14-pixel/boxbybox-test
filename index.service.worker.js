@@ -4,7 +4,7 @@
 // Incrementing CACHE_VERSION will kick off the install event and force
 // previously cached resources to be updated from the network.
 /** @type {string} */
-const CACHE_VERSION = 'aab7ab5322613926';
+const CACHE_VERSION = 'baab37361b29af59';
 /** @type {string} */
 const CACHE_PREFIX = 'Box by Box test-sw-cache-';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
